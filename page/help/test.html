@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แผนที่วิเคราะห์ความหนาแน่นผู้ป่วยและระดับน้ำ</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    #map { height: 100vh; width: 100%; }
+    
+    .info-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: white;
+      padding: 15px 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      z-index: 1000;
+      max-width: 300px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    
+    .info-panel h3 {
+      margin: 0 0 12px 0;
+      font-size: 16px;
+      color: #333;
+      border-bottom: 2px solid #2196F3;
+      padding-bottom: 8px;
+      position: sticky;
+      top: 0;
+      background: white;
+      z-index: 1;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 12px;
+    }
+    
+    .legend-color {
+      width: 35px;
+      height: 18px;
+      margin-right: 10px;
+      border: 1px solid #666;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    
+    .legend-circle {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      margin-right: 10px;
+      border: 2px solid #333;
+      flex-shrink: 0;
+    }
+    
+    .section-title {
+      font-weight: bold;
+      margin-top: 15px;
+      margin-bottom: 8px;
+      color: #555;
+      font-size: 13px;
+      background: #f5f5f5;
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+    
+    .layer-controls {
+      position: absolute;
+      top: 10px;
+      left: 60px;
+      background: white;
+      padding: 12px 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      z-index: 1000;
+    }
+    
+    .layer-controls h4 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      color: #333;
+    }
+    
+    .layer-toggle {
+      display: flex;
+      align-items: center;
+      margin: 6px 0;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    
+    .layer-toggle:hover {
+      background: #f0f0f0;
+    }
+    
+    .layer-toggle input {
+      margin-right: 8px;
+      cursor: pointer;
+    }
+    
+    .layer-toggle label {
+      cursor: pointer;
+      font-size: 13px;
+    }
+    
+    .leaflet-popup-content {
+      margin: 10px;
+      font-size: 13px;
+      min-width: 200px;
+    }
+    
+    .popup-title {
+      font-weight: bold;
+      font-size: 15px;
+      color: #333;
+      margin-bottom: 8px;
+      border-bottom: 2px solid #ddd;
+      padding-bottom: 5px;
+    }
+    
+    .popup-row {
+      margin: 6px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .popup-label {
+      color: #666;
+    }
+    
+    .popup-value {
+      font-weight: bold;
+      color: #333;
+    }
+    
+    .popup-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="layer-controls">
+  <h4>🗂️ เลือกแสดงชั้นข้อมูล</h4>
+  <div class="layer-toggle">
+    <input type="checkbox" id="toggle-patient-points">
+    <label for="toggle-patient-points">👤 จุดผู้ป่วย</label>
+  </div>
+  <div class="layer-toggle">
+    <input type="checkbox" id="toggle-density" checked>
+    <label for="toggle-density">📊 ความหนาแน่นผู้ป่วย</label>
+  </div>
+  <div class="layer-toggle">
+    <input type="checkbox" id="toggle-water" checked>
+    <label for="toggle-water">💧 สถานีวัดน้ำ</label>
+  </div>
+  <div class="layer-toggle">
+    <input type="checkbox" id="toggle-risk" checked>
+    <label for="toggle-risk">🔥 แผนที่ความเสี่ยงรวม</label>
+  </div>
+</div>
+
+<div class="info-panel">
+  <h3>📌 คำอธิบายสี</h3>
+  
+  <div class="section-title">📊 ความหนาแน่นผู้ป่วย</div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#67001f;"></div>
+    <span>หนาแน่นสูงสุด (>50 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#b2182b;"></div>
+    <span>หนาแน่นมาก (41-50 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#d6604d;"></div>
+    <span>หนาแน่นค่อนข้างมาก (31-40 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#f4a582;"></div>
+    <span>หนาแน่นปานกลาง (21-30 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#fddbc7;"></div>
+    <span>หนาแน่นปานกลาง-ต่ำ (11-20 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#d1e5f0;"></div>
+    <span>หนาแน่นต่ำ (6-10 คน)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#92c5de;"></div>
+    <span>หนาแน่นต่ำมาก (1-5 คน)</span>
+  </div>
+  
+  <div class="section-title">💧 ระดับน้ำ (เมตร)</div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#67001f;"></div>
+    <span>วิกฤติ (>3.0 ม.)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#d6604d;"></div>
+    <span>อันตรายมาก (2.5-3.0 ม.)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#f4a582;"></div>
+    <span>อันตราย (2.0-2.5 ม.)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#fddbc7;"></div>
+    <span>เฝ้าระวัง (1.5-2.0 ม.)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#d1e5f0;"></div>
+    <span>ระมัดระวัง (1.0-1.5 ม.)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-circle" style="background:#92c5de;"></div>
+    <span>ปกติ (<1.0 ม.)</span>
+  </div>
+  
+  <div class="section-title">🔥 ความเสี่ยงรวม (ความหนาแน่น + น้ำ)</div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#67000d;"></div>
+    <span>วิกฤติมาก (>90%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#a50026;"></div>
+    <span>วิกฤติ (76-90%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#d73027;"></div>
+    <span>อันตรายสูง (61-75%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#f46d43;"></div>
+    <span>อันตราย (46-60%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#fdae61;"></div>
+    <span>เฝ้าระวังสูง (31-45%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#fee090;"></div>
+    <span>เฝ้าระวัง (16-30%)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:#ffffbf;"></div>
+    <span>ระมัดระวัง (1-15%)</span>
+  </div>
+</div>
+
+<script>
+// สร้างแผนที่
+const map = L.map('map').setView([13.736, 100.523], 13);
+
+// Base layer
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 18
+}).addTo(map);
+
+// =======================
+// 1️⃣ ข้อมูลผู้ป่วย (แค่ตำแหน่ง ไม่มีน้ำหนัก)
+// =======================
+const patients = turf.featureCollection([]);
+const centerLon = 100.523;
+const centerLat = 13.736;
+
+// สร้างข้อมูลผู้ป่วย 200 จุด
+for (let i = 0; i < 3000; i++) {
+  const lon = centerLon + (Math.random() - 0.5) * 0.08;
+  const lat = centerLat + (Math.random() - 0.5) * 0.08;
+  
+  patients.features.push(turf.point([lon, lat], { 
+    id: `P${String(i+1).padStart(3, '0')}`
+  }));
+}
+
+// Layer แสดงจุดผู้ป่วยแต่ละคน
+const patientPointsLayer = L.layerGroup();
+patients.features.forEach(p => {
+  L.circleMarker([p.geometry.coordinates[1], p.geometry.coordinates[0]], {
+    radius: 3,
+    color: '#000',
+    fillColor: '#3388ff',
+    fillOpacity: 0.6,
+    weight: 1
+  }).bindPopup(`
+    <div class="popup-title">👤 ${p.properties.id}</div>
+    <div class="popup-row">
+      <span class="popup-label">พิกัด:</span>
+      <span class="popup-value">${p.geometry.coordinates[1].toFixed(4)}, ${p.geometry.coordinates[0].toFixed(4)}</span>
+    </div>
+  `).addTo(patientPointsLayer);
+});
+
+// =======================
+// 2️⃣ คำนวณความหนาแน่นผู้ป่วย (Hexgrid)
+// =======================
+const bbox = turf.bbox(patients);
+const densityHex = turf.hexGrid(bbox, 0.0050, { units: 'degrees' });
+
+// นับจำนวนผู้ป่วยในแต่ละ hexagon
+densityHex.features.forEach(hex => {
+  const pts = turf.pointsWithinPolygon(patients, hex);
+  hex.properties.patientCount = pts.features.length;
+  hex.properties.density = pts.features.length; // ความหนาแน่น = จำนวนคน
+});
+
+// ฟังก์ชันกำหนดสีตามความหนาแน่น (7 ระดับ)
+function getDensityColor(count) {
+  if (count > 50) return '#67001f';  // มากสุด
+  if (count > 40) return '#b2182b';  
+  if (count > 30) return '#d6604d';  
+  if (count > 20) return '#f4a582';  
+  if (count > 10) return '#fddbc7';  
+  if (count > 5) return '#d1e5f0';   
+  if (count > 0) return '#92c5de';   // น้อยสุด
+  return '#ffffff00';
+}
+
+// Layer แสดงความหนาแน่นผู้ป่วย
+const densityLayer = L.geoJSON(densityHex, {
+  style: f => {
+    const count = f.properties.patientCount;
+    return {
+      color: '#333',
+      weight: count > 0 ? 1.5 : 0,
+      fillColor: getDensityColor(count),
+      fillOpacity: count > 0 ? 0.75 : 0
+    };
+  },
+  onEachFeature: (feature, layer) => {
+    if (feature.properties.patientCount > 0) {
+      const count = feature.properties.patientCount;
+      let densityLevel;
+      
+      if (count > 50) densityLevel = '🔴 หนาแน่นสูงสุด';
+      else if (count > 40) densityLevel = '🔴 หนาแน่นมาก';
+      else if (count > 30) densityLevel = '🟠 หนาแน่นค่อนข้างมาก';
+      else if (count > 20) densityLevel = '🟠 หนาแน่นปานกลาง';
+      else if (count > 10) densityLevel = '🟡 หนาแน่นปานกลาง-ต่ำ';
+      else if (count > 5) densityLevel = '🔵 หนาแน่นต่ำ';
+      else densityLevel = '🔵 หนาแน่นต่ำมาก';
+      
+      layer.bindPopup(`
+        <div class="popup-title">📊 ความหนาแน่นผู้ป่วย</div>
+        <div class="popup-row">
+          <span class="popup-label">ระดับ:</span>
+          <span class="popup-value">${densityLevel}</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-label">จำนวนผู้ป่วย:</span>
+          <span class="popup-value">${count} คน</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-label">ความหนาแน่น:</span>
+          <span class="popup-value">${count} คน/พื้นที่</span>
+        </div>
+      `);
+    }
+  }
+});
+
+// =======================
+// 3️⃣ สถานีวัดระดับน้ำ
+// =======================
+const waterStations = [
+  { name: 'สถานี A (เจ้าพระยา)', coords: [100.53, 13.74], level: 1.8 },
+  { name: 'สถานี B (คลองเตย)', coords: [100.555, 13.73], level: 2.7 },
+  { name: 'สถานี C (บางกะปิ)', coords: [100.51, 13.755], level: 0.9 },
+  { name: 'สถานี D (ดินแดง)', coords: [100.54, 13.76], level: 1.4 },
+  { name: 'สถานี E (สาทร)', coords: [100.52, 13.72], level: 2.3 },
+  { name: 'สถานี F (ลาดพร้าว)', coords: [100.565, 13.76], level: 1.1 },
+  { name: 'สถานี G (สุขุมวิท)', coords: [100.57, 13.735], level: 3.1 },
+  { name: 'สถานี H (ห้วยขวาง)', coords: [100.575, 13.765], level: 1.6 },
+];
+
+// ฟังก์ชันกำหนดสีและขนาดตามระดับน้ำ
+function getWaterColor(level) {
+  if (level > 3.0) return { color: '#67001f', status: '🔴 วิกฤติ', radius: 13 };
+  if (level > 2.5) return { color: '#d6604d', status: '🔴 อันตรายมาก', radius: 12 };
+  if (level > 2.0) return { color: '#f4a582', status: '🟠 อันตราย', radius: 11 };
+  if (level > 1.5) return { color: '#fddbc7', status: '🟠 เฝ้าระวัง', radius: 10 };
+  if (level > 1.0) return { color: '#d1e5f0', status: '🟡 ระมัดระวัง', radius: 9 };
+  return { color: '#92c5de', status: '🟢 ปกติ', radius: 8 };
+}
+
+const waterLayer = L.layerGroup();
+waterStations.forEach(st => {
+  const info = getWaterColor(st.level);
+  
+  L.circleMarker([st.coords[1], st.coords[0]], {
+    radius: info.radius,
+    color: '#000',
+    fillColor: info.color,
+    fillOpacity: 0.9,
+    weight: 2
+  }).bindPopup(`
+    <div class="popup-title">💧 ${st.name}</div>
+    <div class="popup-row">
+      <span class="popup-label">ระดับน้ำ:</span>
+      <span class="popup-value">${st.level} เมตร</span>
+    </div>
+    <div class="popup-row">
+      <span class="popup-label">สถานะ:</span>
+      <span class="popup-value">${info.status}</span>
+    </div>
+    <div class="popup-row">
+      <span class="popup-label">พิกัด:</span>
+      <span class="popup-value">${st.coords[1].toFixed(4)}, ${st.coords[0].toFixed(4)}</span>
+    </div>
+  `).addTo(waterLayer);
+});
+
+// =======================
+// 4️⃣ รวมความหนาแน่นผู้ป่วย + ระดับน้ำ → ความเสี่ยง
+// =======================
+const waterPoints = turf.featureCollection(
+  waterStations.map(st => turf.point(st.coords, { level: st.level }))
+);
+
+const riskHex = turf.hexGrid(bbox, 0.0025, { units: 'degrees' });
+
+// คำนวณความเสี่ยงในแต่ละ hexagon
+riskHex.features.forEach(hex => {
+  // 1. ความหนาแน่นผู้ป่วย
+  const ptsInHex = turf.pointsWithinPolygon(patients, hex);
+  const patientCount = ptsInHex.features.length;
+  
+  // 2. ระดับน้ำสูงสุดในพื้นที่
+  const waterInHex = turf.pointsWithinPolygon(waterPoints, hex);
+  const waterMax = waterInHex.features.reduce((acc,w)=>Math.max(acc,w.properties.level),0);
+  const waterCount = waterInHex.features.length;
+
+  // 3. คำนวณความเสี่ยง (normalize แล้วรวมกัน)
+  const densityNorm = Math.min(patientCount / 60, 1); // normalize ความหนาแน่น 0-1
+  const waterNorm = Math.min(waterMax / 3.5, 1);      // normalize ระดับน้ำ 0-1
+  
+  // น้ำหนัก: ความหนาแน่น 60%, ระดับน้ำ 40%
+  const risk = (densityNorm * 0.6 + waterNorm * 0.4);
+
+  hex.properties = { 
+    patientCount,
+    density: patientCount,
+    waterMax, 
+    waterCount,
+    risk,
+    riskPercent: Math.round(risk * 100)
+  };
+});
+
+// ฟังก์ชันกำหนดสีความเสี่ยง (7 ระดับ)
+function getRiskColor(r){
+  if (r > 0.90) return '#67000d';      // วิกฤติมาก
+  if (r > 0.75) return '#a50026';      // วิกฤติ
+  if (r > 0.60) return '#d73027';      // อันตรายสูง
+  if (r > 0.45) return '#f46d43';      // อันตราย
+  if (r > 0.30) return '#fdae61';      // เฝ้าระวังสูง
+  if (r > 0.15) return '#fee090';      // เฝ้าระวัง
+  if (r > 0) return '#ffffbf';         // ระมัดระวัง
+  return '#ffffff00';
+}
+
+const riskLayer = L.geoJSON(riskHex,{
+  style: f=>{
+    const risk = f.properties.risk;
+    return {
+      color: '#444',
+      weight: risk > 0 ? 1.5 : 0,
+      fillColor: getRiskColor(risk),
+      fillOpacity: risk > 0 ? 0.8 : 0
+    };
+  },
+  onEachFeature:(f,l)=>{
+    if(f.properties.risk > 0){
+      const r = f.properties.risk;
+      let riskLevel;
+      
+      if (r > 0.90) riskLevel = '🔴🔴🔴 วิกฤติมาก';
+      else if (r > 0.75) riskLevel = '🔴🔴 วิกฤติ';
+      else if (r > 0.60) riskLevel = '🔴 อันตรายสูง';
+      else if (r > 0.45) riskLevel = '🟠 อันตราย';
+      else if (r > 0.30) riskLevel = '🟠 เฝ้าระวังสูง';
+      else if (r > 0.15) riskLevel = '🟡 เฝ้าระวัง';
+      else riskLevel = '🟡 ระมัดระวัง';
+      
+      l.bindPopup(`
+        <div class="popup-title">🔥 ความเสี่ยงรวม</div>
+        <div class="popup-row">
+          <span class="popup-label">ระดับความเสี่ยง:</span>
+          <span class="popup-value">${riskLevel}</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-label">คะแนน:</span>
+          <span class="popup-value">${f.properties.riskPercent}%</span>
+        </div>
+        <hr style="margin:8px 0; border:none; border-top:1px solid #ddd;">
+        <div style="font-weight:bold; margin:6px 0; color:#555;">📊 ความหนาแน่นผู้ป่วย</div>
+        <div class="popup-row">
+          <span class="popup-label">จำนวนผู้ป่วย:</span>
+          <span class="popup-value">${f.properties.patientCount} คน</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-label">ค่าความหนาแน่น:</span>
+          <span class="popup-value">${f.properties.density} คน/พื้นที่</span>
+        </div>
+        <hr style="margin:8px 0; border:none; border-top:1px solid #ddd;">
+        <div style="font-weight:bold; margin:6px 0; color:#555;">💧 ระดับน้ำ</div>
+        <div class="popup-row">
+          <span class="popup-label">ระดับน้ำสูงสุด:</span>
+          <span class="popup-value">${f.properties.waterMax > 0 ? f.properties.waterMax + ' ม.' : 'ไม่มีข้อมูล'}</span>
+        </div>
+        <div class="popup-row">
+          <span class="popup-label">จำนวนสถานี:</span>
+          <span class="popup-value">${f.properties.waterCount} สถานี</span>
+        </div>
+      `);
+    }
+  }
+});
+
+// เพิ่ม layers เริ่มต้น
+densityLayer.addTo(map);
+waterLayer.addTo(map);
+riskLayer.addTo(map);
+
+// =======================
+// Layer Toggle Controls
+// =======================
+document.getElementById('toggle-patient-points').addEventListener('change', function(e) {
+  if (e.target.checked) {
+    map.addLayer(patientPointsLayer);
+  } else {
+    map.removeLayer(patientPointsLayer);
+  }
+});
+
+document.getElementById('toggle-density').addEventListener('change', function(e) {
+  if (e.target.checked) {
+    map.addLayer(densityLayer);
+  } else {
+    map.removeLayer(densityLayer);
+  }
+});
+
+document.getElementById('toggle-water').addEventListener('change', function(e) {
+  if (e.target.checked) {
+    map.addLayer(waterLayer);
+  } else {
+    map.removeLayer(waterLayer);
+  }
+});
+
+document.getElementById('toggle-risk').addEventListener('change', function(e) {
+  if (e.target.checked) {
+    map.addLayer(riskLayer);
+  } else {
+    map.removeLayer(riskLayer);
+  }
+});
+
+</script>
+</body>
+</html>

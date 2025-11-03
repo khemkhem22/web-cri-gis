@@ -1,0 +1,11 @@
+.popup {
+  max-height: 300px;
+  overflow-y: scroll;
+}
+.namePopup {
+  font-size: large;
+}
+
+.popupData {
+  font-size: 15px;
+}

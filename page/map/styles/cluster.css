@@ -1,0 +1,25 @@
+.custom-cluster-dam {
+  background-color: rgba(132, 0, 255, 0.7); /* สีพื้นหลัง */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  text-align: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+
+.custom-cluster-icon-water {
+  background-color: rgba(13, 132, 230, 0.5); /* สีพื้นหลังสำหรับน้ำ */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  text-align: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}

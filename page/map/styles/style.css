@@ -1,0 +1,198 @@
+html,
+body {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  font-family: "Sarabun", sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.container {
+  width: 100%;
+  height: 100%;
+}
+
+/* Navbar */
+.navbar {
+  width: 100%;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(to right, #1b0d4b 50%, #21b4f3 100%);
+  padding: 0 50px;
+  box-sizing: border-box;
+}
+
+/* Logo */
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  margin-top: 5px;
+}
+
+/* Title Text */
+.nav-text {
+  font-size: 30px;
+  color: white;
+}
+
+/* เมนูหลัก */
+.nav-menu {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Link ปกติ */
+.nav-link {
+  color: white;
+  text-decoration: none;
+  font-weight: bold;
+  padding: 10px 16px;
+  border-radius: 8px;
+  transition: background 0.3s ease, color 0.3s ease;
+  position: relative;
+  z-index: 11;
+}
+
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Dropdown */
+.nav-dropdown {
+  position: relative;
+}
+
+/* เมนูย่อย */
+.dropdown-content {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 5px;
+  width: 100%; /* ⭐ ทำให้กว้างเท่ากับ .nav-dropdown (ที่มี .nav-link อยู่ภายใน) */
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  z-index: 1000;
+}
+
+/* ลิงก์ในเมนูย่อย */
+.dropdown-content a {
+  color: #1b0d4b;
+  padding: 10px 14px;
+  text-decoration: none;
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  /* text-align: center; ✅ จัดกลางแนวนอน */
+  transition: background-color 0.2s;
+}
+
+.dropdown-content a:hover {
+  background-color: #f0f4ff;
+}
+
+/* แสดง dropdown เมื่อ hover */
+.nav-dropdown:hover .dropdown-content {
+  display: block;
+}
+
+/* map-container */
+.map-container {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: calc(100% - 70px);
+}
+.sidebar-map {
+  width: 340px;
+  background-color: #f6f6f7;
+  color: #1b0d4b;
+  margin: 10px;
+  padding: 10px;
+  border-radius: 5px;
+  overflow-y: scroll;
+  box-shadow: 0 4px 12px rgba(47, 47, 48, 0.3);
+}
+
+.sidebar-map::-webkit-scrollbar {
+  display: none;
+}
+
+.content-map {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  margin: 10px;
+}
+#map {
+  border-radius: 5px;
+  width: 100%;
+  height: 100%;
+}
+.checkbox-layer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  margin: 6px;
+  margin-left: 10px;
+}
+.checkbox-layer input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  vertical-align: middle;
+}
+.title-layer {
+  font-size: 18px;
+  font-weight: 700;
+}
+.label-title {
+  font-size: 15px;
+  margin-bottom: 3px;
+}
+
+.select-layer {
+  display: flex;
+  flex-direction: column;
+  margin-left: 16px;
+}
+
+.select-layer-option {
+  margin: 4px;
+}
+
+.select-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 10px;
+}
+.select-menu-item {
+  display: flex;
+}
+
+.select-menu-item input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  vertical-align: middle;
+}
+
+.legend{
+  display: flex;
+  flex-direction: column;
+  margin-left: 18px;
+}
